@@ -1,0 +1,38 @@
+name: PT02 full training
+
+on:
+  push:
+    branches: [pt02-training]
+
+permissions:
+  contents: read
+
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      OMP_NUM_THREADS: '2'
+      MKL_NUM_THREADS: '2'
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - name: Install CPU PyTorch
+        run: python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - name: Full run
+        run: python pt02/run.py
+      - name: Record full results
+        run: |
+          python - <<'PY'
+          import base64, pathlib, zlib
+          for path in sorted(pathlib.Path('pt02/artifacts').iterdir()):
+              data = base64.b64encode(zlib.compress(path.read_bytes())).decode('ascii')
+              for offset in range(0, len(data), 400):
+                  print(f'PT02_ARTIFACT {path.name} {offset} {data[offset:offset+400]}')
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pt02-full
+          path: pt02/artifacts/
